@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Avatar Upload</title>
+    <style>
+        body { font-family: Arial; max-width: 600px; margin: 50px auto; padding: 20px; background: #f5f5f5; }
+        .container { background: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        input, button { display: block; width: 100%; margin: 10px 0; padding: 10px; font-size: 14px; }
+        button { background: #4CAF50; color: white; border: none; cursor: pointer; border-radius: 5px; }
+        button:hover { background: #45a049; }
+        .preview { max-width: 200px; margin: 20px auto; }
+        .preview img { width: 100%; border-radius: 50%; }
+        #result { margin-top: 20px; padding: 15px; border-radius: 5px; display: none; }
+        .success { background: #d4edda; border: 1px solid #c3e6cb; color: #155724; }
+        .error { background: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; }
+        pre { background: #f4f4f4; padding: 10px; border-radius: 5px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 Test Avatar Upload</h1>
+        
+        <h3>1. Đăng nhập</h3>
+        <input type="email" id="email" placeholder="Email" value="client1@example.com">
+        <input type="password" id="password" placeholder="Password" value="password123">
+        <button onclick="login()">Đăng nhập</button>
+
+        <hr style="margin: 30px 0;">
+
+        <h3>2. Upload Avatar</h3>
+        <input type="file" id="avatar" accept="image/*" onchange="previewAvatar(event)">
+        <div class="preview" id="preview"></div>
+        <button onclick="uploadAvatar()">Upload Avatar</button>
+
+        <div id="result"></div>
+    </div>
+
+    <script>
+        let token = localStorage.getItem('authToken');
+
+        async function login() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            
+            try {
+                const response = await fetch('http://127.0.0.1:8000/api/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    token = data.token;
+                    localStorage.setItem('authToken', token);
+                    showResult('success', `✅ Đăng nhập thành công!\nToken: ${token.substring(0, 20)}...`);
+                } else {
+                    showResult('error', `❌ Lỗi: ${data.message}`);
+                }
+            } catch (error) {
+                showResult('error', `❌ Lỗi kết nối: ${error.message}`);
+            }
+        }
+
+        function previewAvatar(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('preview').innerHTML = 
+                        `<img src="${e.target.result}" alt="Preview">`;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        async function uploadAvatar() {
+            if (!token) {
+                showResult('error', '❌ Vui lòng đăng nhập trước!');
+                return;
+            }
+
+            const fileInput = document.getElementById('avatar');
+            const file = fileInput.files[0];
+
+            if (!file) {
+                showResult('error', '❌ Vui lòng chọn file avatar!');
+                return;
+            }
+
+            console.log('File selected:', file);
+            console.log('File size:', file.size);
+            console.log('File type:', file.type);
+
+            const formData = new FormData();
+            formData.append('name', 'Test User');
+            formData.append('avatar', file);
+            formData.append('_method', 'PUT');
+
+            console.log('FormData entries:');
+            for (let pair of formData.entries()) {
+                console.log(pair[0], pair[1]);
+            }
+
+            try {
+                const response = await fetch('http://127.0.0.1:8000/api/profile', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Accept': 'application/json'
+                        // DO NOT set Content-Type - let browser set it with boundary
+                    },
+                    body: formData
+                });
+
+                const data = await response.json();
+                
+                console.log('Response status:', response.status);
+                console.log('Response data:', data);
+
+                if (response.ok) {
+                    showResult('success', `✅ Upload thành công!\n\nAvatar URL: ${data.data.avatar_url}\n\nFull Response:\n${JSON.stringify(data, null, 2)}`);
+                } else {
+                    showResult('error', `❌ Lỗi ${response.status}: ${data.message}\n\n${JSON.stringify(data, null, 2)}`);
+                }
+            } catch (error) {
+                console.error('Upload error:', error);
+                showResult('error', `❌ Lỗi kết nối: ${error.message}`);
+            }
+        }
+
+        function showResult(type, message) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = type;
+            resultDiv.innerHTML = `<pre>${message}</pre>`;
+            resultDiv.style.display = 'block';
+        }
+
+        // Check if already logged in
+        if (token) {
+            showResult('success', `✅ Đã có token trong localStorage\nToken: ${token.substring(0, 20)}...`);
+        }
+    </script>
+</body>
+</html>
